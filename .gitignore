@@ -2,3 +2,36 @@ __pycache__
 *.pyc
 outputs
 plan_outputs
+# notebooks checkpoints
+.ipynb_checkpoints/
+**/.ipynb_checkpoints/
+
+# datasets, weights, outputs
+data/
+weights/
+checkpoints/
+plan_outputs/
+
+# large/binary artifacts
+*.zip
+*.tar
+*.tar.gz
+*.xz
+*.npz
+*.npy
+*.pth
+*.pt
+*.ckpt
+*.bin
+
+# logs & caches
+logs/
+wandb/
+runs/
+.cache/
+__pycache__/
+
+# editor/system
+.vscode/
+.idea/
+.DS_Store

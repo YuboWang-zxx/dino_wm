@@ -42,7 +42,7 @@ objective:
 
 planner:
   _target_: planning.mpc.MPCPlanner
-  max_iter: null 
+  max_iter: 3 
   n_taken_actions: 5
   sub_planner:
     target: planning.cem.CEMPlanner
