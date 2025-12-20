@@ -17,19 +17,25 @@ hydra:
     gres: "gpu:h100:1"
     qos: "explore"
     timeout_min: 720
-    setup: ["export DEBUGVAR=$(scontrol show hostnames $SLURM_JOB_NODELIST)",
-            export MASTER_ADDR="$(scontrol show hostnames $SLURM_JOB_NODELIST | head -n 1)",
-            "export MASTER_PORT=$(for port in $(shuf -i 30000-65500 -n 20); do if [[ $(netstat -tupln 2>&1 | grep $port | wc -l) -eq 0 ]] ; then echo $port; break; fi; done;)",]
+    setup:
+      - "export DEBUGVAR=$(scontrol show hostnames $SLURM_JOB_NODELIST)"
+      - "export MASTER_ADDR=$(scontrol show hostnames $SLURM_JOB_NODELIST | head -n 1)"
+      - "export MASTER_PORT=$(for port in $(shuf -i 30000-65500 -n 20); do if [[ $(netstat -tupln 2>&1 | grep $port | wc -l) -eq 0 ]] ; then echo $port; break; fi; done;)"
 
-# model to load for planning
-ckpt_base_path: ./checkpoints  # put absolute path here. Checkpoints will be loaded from ${ckpt_base_path}/outputs
-model_name: null
-model_epoch: latest
+# ------------------------------------------------
+# 模型 checkpoint 设置：从已训练好的 DINO-WM 加载
+# ------------------------------------------------
+ckpt_base_path: ./checkpoints   # checkpoints will be loaded from ${ckpt_base_path}/outputs
+model_name: null                                   # 例如 "pusht"
+model_epoch: latest                                # or "final"
 
+# ------------------------------------------------
+# Planning / Evaluation 基本参数
+# ------------------------------------------------
 seed: 99
-n_evals: 50
-goal_source: 'dset'
-goal_H: 5 
+n_evals: 50              # 每次 planning 评估多少个短程任务
+goal_source: "dset"      # 从 dataset 中采样起点/终点
+goal_H: 5                # horizon H=5（配合 frameskip=5 → 25 env steps）
 n_plot_samples: 10
 
 debug_dset_init: False
@@ -42,7 +48,7 @@ objective:
 
 planner:
   _target_: planning.mpc.MPCPlanner
-  max_iter: 3 
+  max_iter: 1
   n_taken_actions: 5
   sub_planner:
     target: planning.cem.CEMPlanner
@@ -54,3 +60,23 @@ planner:
     eval_every: 1
   name: mpc_cem
 
+# ------------------------------------------------
+# [State-based Distillation] Teacher Trajectory Collection
+# ------------------------------------------------
+data_collection:
+  enabled: True
+  save_dir: "./collected_state_trajs"
+
+  # 先把门槛放到 0.0，保证一定能看到有数据写入；
+  # 确认 pipeline 没问题后，可以逐步调高到 0.7 / 0.8 / 0.9 再重采样。
+  success_threshold: 0.7
+
+  # 对齐环境动作维度（PushT 是 2D 动作）
+  action_dim: 2
+
+  # 与训练 DINO-WM 时保持一致；如果你的 pusht 模型 frameskip=5，就保持 5；
+  # 如果模型配置里是 2，这里也要改成 2。
+  frameskip: 5
+
+  # 每攒多少条成功轨迹 flush 一次到一个 pkl 文件
+  flush_every: 20
